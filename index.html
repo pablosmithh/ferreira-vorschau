@@ -4663,7 +4663,7 @@ three/build/three.module.js:
         x.save(); x.translate(sx, sy); x.rotate(-.18); x.beginPath(); x.arc(0, 0, sr, 0, 2 * PI); x.fillStyle = cor ? "#ffc21a" : "rgb(0,140,0)"; x.fill();
         x.fillStyle = cor ? "#0c0c0d" : "rgb(0,140,0)"; x.textAlign = "center"; x.font = `700 ${sr * .2}px "Archivo"`; x.fillText(TX.siegel[0], 0, -sr * .3);
         x.font = `900 ${sr * .5}px "Archivo"`; try { x.fontStretch = "expanded"; } catch (e) {} x.fillText(TX.siegel[1], 0, sr * .26);
-        if (TX.siegel[2]) { x.font = `700 ${sr * .13}px "Archivo"`; try { x.fontStretch = "normal"; } catch (e) {} x.fillText(TX.siegel[2], 0, sr * .56); } x.restore();
+        if (TX.siegel[2]) { x.font = `700 ${sr * .105}px "Archivo"`; try { x.fontStretch = "normal"; } catch (e) {} x.fillText(TX.siegel[2], 0, sr * .52); } x.restore();
       };
       texC = new T.CanvasTexture(tela(TW, TH, (x, w, h) => desenhar(x, w, h, "cor"))); texC.colorSpace = T.SRGBColorSpace; texC.anisotropy = 8;
       texM = new T.CanvasTexture(tela(TW, TH, (x, w, h) => desenhar(x, w, h, "mr"))); texM.anisotropy = 8;
