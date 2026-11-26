@@ -379,6 +379,15 @@ footer .adr{display:block;margin-top:4px}
 /* v7: vidro sujo + rodo no hero (acima do vídeo, abaixo do texto) */
 .glas{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;transition:opacity 600ms ease}
 .held{z-index:2}
+/* v8: a vista atrás do vidro (lago alpino ao pôr do sol): câmera lenta e brilhos do sol na água */
+.aussicht{position:absolute;inset:0;transform-origin:64% 46%;animation:aussicht 34s ease-in-out infinite alternate;will-change:transform}
+.aussicht .hoch{display:none}
+@media (max-aspect-ratio:1/1){.aussicht .breit{display:none}.aussicht .hoch{display:block}}
+.funkeln{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@keyframes aussicht{from{transform:scale(1.02)}to{transform:scale(1.1) translate3d(-1.2%,-.8%,0)}}
+@media (prefers-reduced-motion:reduce){.aussicht{animation:none}}
+.hinter::after{background:linear-gradient(90deg,rgba(11,11,12,.66),rgba(11,11,12,.08) 58%),linear-gradient(180deg,rgba(11,11,12,.2),rgba(11,11,12,0) 26%,rgba(11,11,12,0) 55%,rgba(11,11,12,.5) 100%)}
+@media (max-aspect-ratio:1/1){.hinter::after{background:linear-gradient(180deg,rgba(11,11,12,.25),rgba(11,11,12,0) 22%,rgba(11,11,12,.1) 45%,rgba(11,11,12,.78) 100%)}}
 </style>
 </head>
 <body>
@@ -392,10 +401,10 @@ footer .adr{display:block;margin-top:4px}
 <main>
 <div id="palco"><div class="buehne">
   <div class="entwurf">ENTWURF · KINORA</div>
-  <div class="hinter" aria-hidden="true">
-    <img src="midia/luzern-see.webp" alt="">
-    <video autoplay muted loop playsinline preload="metadata" poster="midia/luzern-see.webp"><source src="midia/luzern-see.mp4" type="video/mp4"></video>
-  </div>
+  <div class="hinter" aria-hidden="true"><div class="aussicht">
+    <img class="breit" src="midia/aussicht-breit.webp" alt="" width="1920" height="1084" fetchpriority="high">
+    <img class="hoch" src="midia/aussicht-hoch.webp" alt="" width="1080" height="1913">
+  </div></div>
   <div class="held"><div class="wrap">
     <div class="chip"><i></i>Fensterreinigung<span class="lang"> · Luzern · Zug · Nidwalden</span></div>
     <h1 class="gross">Klare Sicht. <em>Ohne Streifen.</em></h1>
@@ -5046,6 +5055,39 @@ three/build/three.module.js:
     groesse(); new ResizeObserver(groesse).observe(buehne);
     return { start, reset, spaeter: (ms) => setTimeout(start, ms), tempo: (v) => { vt = uhr(); rt0 = performance.now(); tempo = v; }, uhr, info: () => ({ zust, W, H, s, laeufe, passadas: (bahn || {}).n, dauer: (bahn || {}).dauer }) };
   };
+  /* a vista atrás do vidro: brilhos do sol piscando na água, só onde a própria imagem é clara (lido da imagem) */
+  window.FUNKELN = function (box) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+    const cv = document.createElement("canvas"); cv.className = "funkeln"; cv.setAttribute("aria-hidden", "true"); box.appendChild(cv);
+    const x = cv.getContext("2d"), TOQUE = matchMedia("(pointer: coarse)").matches;
+    let pts = [], W = 0, H = 0, s = 1, ativos = [], sicht = true, raf = 0, ant = 0, fonte = null;
+    const bild = () => [...box.querySelectorAll("img")].find((i) => getComputedStyle(i).display !== "none");
+    const lesen = () => {
+      const img = bild(); fonte = img; pts = []; if (!img || !img.naturalWidth) return;
+      const w = 200, h = Math.round(w * img.naturalHeight / img.naturalWidth), c = document.createElement("canvas"); c.width = w; c.height = h; const k = c.getContext("2d"); k.drawImage(img, 0, 0, w, h);
+      let d = null; try { d = k.getImageData(0, 0, w, h).data; } catch (e) {}
+      if (d) for (let yy = Math.round(h * .32); yy < h; yy++) for (let xx = 0; xx < w; xx++) { const i = (yy * w + xx) * 4, l = (.2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]) / 255; if (l > .7) pts.push([(xx + .5) / w, (yy + .5) / h, l]); }
+      if (!pts.length) for (let i = 0; i < 80; i++) pts.push([.72 + Math.random() * .24, .38 + Math.random() * .25, .8]);
+    };
+    const tam = () => { const r = box.getBoundingClientRect(); if (!r.width) return; W = r.width; H = r.height; s = Math.min(devicePixelRatio || 1, TOQUE ? 2 : 1.5); cv.width = Math.round(W * s); cv.height = Math.round(H * s); lesen(); };
+    const tela = (p) => { const iw = fonte.naturalWidth, ih = fonte.naturalHeight, k = Math.max(W / iw, H / ih); return [(W - iw * k) / 2 + p[0] * iw * k, (H - ih * k) / 2 + p[1] * ih * k, k * iw / 200]; };
+    const quadro = (t) => {
+      raf = 0; if (!sicht || document.hidden) return; raf = requestAnimationFrame(quadro); if (t - ant < 33) return; ant = t;
+      if (!fonte || !fonte.naturalWidth) { tam(); return; }
+      const alvo = Math.min(TOQUE ? 26 : 42, Math.round(pts.length * .6) + 6);
+      while (ativos.length < alvo) { const p = pts[(Math.random() * pts.length) | 0]; ativos.push({ p, jx: Math.random() - .5, jy: Math.random() - .5, t0: t + Math.random() * 600, vida: 450 + Math.random() * 1000, r: 1.2 + Math.random() * 2.6 * p[2] }); }
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height); x.setTransform(s, 0, 0, s, 0, 0); x.globalCompositeOperation = "lighter";
+      ativos = ativos.filter((g) => t < g.t0 + g.vida);
+      for (const g of ativos) { const k = (t - g.t0) / g.vida; if (k < 0) continue; const a = Math.sin(k * Math.PI) * (g.p[2] - .45), [px0, py0, cel] = tela(g.p), px = px0 + g.jx * cel, py = py0 + g.jy * cel, r = g.r * (.7 + .5 * Math.sin(k * Math.PI));
+        const gr = x.createRadialGradient(px, py, 0, px, py, r * 3); gr.addColorStop(0, `rgba(255,250,232,${a})`); gr.addColorStop(.35, `rgba(255,236,190,${a * .45})`); gr.addColorStop(1, "rgba(255,230,180,0)"); x.fillStyle = gr; x.fillRect(px - r * 3, py - r * 3, r * 6, r * 6);
+        if (g.r > 2.6) { x.strokeStyle = `rgba(255,248,226,${a * .55})`; x.lineWidth = .7; x.beginPath(); x.moveTo(px - r * 4, py); x.lineTo(px + r * 4, py); x.moveTo(px, py - r * 2.4); x.lineTo(px, py + r * 2.4); x.stroke(); } }
+      x.globalCompositeOperation = "source-over";
+    };
+    const anda = () => { if (!raf && sicht && !document.hidden) raf = requestAnimationFrame(quadro); };
+    box.querySelectorAll("img").forEach((i) => i.addEventListener("load", tam));
+    new ResizeObserver(tam).observe(box); new IntersectionObserver(([e]) => { sicht = e.isIntersecting; anda(); }).observe(box); document.addEventListener("visibilitychange", anda);
+    tam(); anda(); return { info: () => ({ pontos: pts.length, ativos: ativos.length, W, H }) };
+  };
 })();
 </script>
 <script>/* página fixa (v6): rolagem macia, persiana guiada pela rolagem, formulário que monta a anfrage e abre WhatsApp ou e-mail, galeria, barra do celular */
@@ -5187,6 +5229,7 @@ three/build/three.module.js:
   if (RUHIG) { hint.classList.add("weg"); return; }
   // atrás da persiana: o vidro sujo que o rodo limpa assim que ela sobe (e que suja de novo quando ela fecha lá em cima)
   const glas = window.GLAS ? GLAS($("#palco .buehne"), $("#rodoBild")) : null; window.glas = glas;
+  window.funkeln = window.FUNKELN ? FUNKELN($("#palco .aussicht")) : null;
   const E = { open: 0, lift: 0, out: 0 };
   const cena = await STOREN($("#storen"), E); window.cena = cena;
   if (!cena) { hint.classList.add("weg"); $("#storen").style.display = "none"; glas?.spaeter(700); return; }
