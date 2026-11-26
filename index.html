@@ -375,6 +375,10 @@ footer .adr{display:block;margin-top:4px}
 @media (max-width:420px){.check{flex-wrap:wrap;row-gap:4px}.check em{flex-basis:100%;padding-left:34px}}
 .richt{grid-template-columns:minmax(0,1fr)}.richt .zeile{flex-wrap:wrap;column-gap:12px}
 @media (max-width:420px){.richt .betrag{font-size:28px}}
+
+/* v7: vidro sujo + rodo no hero (acima do vídeo, abaixo do texto) */
+.glas{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;transition:opacity 600ms ease}
+.held{z-index:2}
 </style>
 </head>
 <body>
@@ -398,6 +402,7 @@ footer .adr{display:block;margin-top:4px}
     <p class="lead">Fensterreinigung für Wohnungen, Häuser und Büros in Luzern, Zug und Nidwalden – innen &amp; aussen, zum Festpreis ab <b style="color:var(--hell)">CHF 7.–</b> pro Fenster.</p>
     <div class="ctas"><a class="btn btn-gelb" href="#preise">Preise ansehen</a><a class="btn btn-glas" href="https://wa.me/41762261909"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l2 .9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>WhatsApp</a></div>
   </div></div>
+  <img id="rodoBild" src="midia/rodo.webp" alt="" hidden width="840" height="374">
   <canvas id="storen" aria-hidden="true"></canvas>
   <div class="hinweis" id="hinweis" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12l7 7 7-7"/></svg><span id="hinweisTxt">Scrollen öffnet die Storen</span></div>
 </div></div>
@@ -4730,7 +4735,8 @@ three/build/three.module.js:
     return { info: () => ({ lamellen: lam.length, dreiecke: rd.info.render.triangles, E: { open: E.open, lift: E.lift, out: E.out }, peek: U.uPeek.value.toArray() }) };
   };
 
-  /* ===== prédio 3D do formulário: monta com o pacote, as janelas e as persianas; um rodo de luz limpa vidro por vidro ===== */
+  /* ===== prédio 3D do formulário (v7): um prédio próprio para cada tipo de imóvel (Wohnung, Haus, Villa, Büro, Airbnb), com as janelas
+     por tamanho e as storen escolhidas; um rodo de luz limpa vidro por vidro ===== */
   window.HAUS3D = function (box, cv, txt, preis) {
     let R; try { R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: "low-power" }); } catch (e) { box.classList.add("ohne"); return; }
     if (!R.getContext()) { box.classList.add("ohne"); return; }
@@ -4743,44 +4749,145 @@ three/build/three.module.js:
     const sol = new T.DirectionalLight(0xfff0dc, 2.4); sol.position.set(6, 10, 8); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); Object.assign(sol.shadow.camera, { left: -10, right: 10, top: 10, bottom: -3 }); sol.shadow.bias = -.0005; S.add(sol);
     S.add(new T.HemisphereLight(0xcfe6f2, 0x141a20, .5));
     const chao = new T.Mesh(new T.PlaneGeometry(60, 60), new T.ShadowMaterial({ opacity: .32 })); chao.rotation.x = -PI / 2; chao.receiveShadow = true; S.add(chao);
-    const M = { putz: new T.MeshStandardMaterial({ color: 0xebe6dd, roughness: .93 }), putz2: new T.MeshStandardMaterial({ color: 0xdcd6cc, roughness: .93 }), rahmen: new T.MeshStandardMaterial({ color: 0x2b3137, roughness: .45, metalness: .35 }),
-      bank: new T.MeshStandardMaterial({ color: 0xb9c0c6, roughness: .35, metalness: .6 }), store: new T.MeshStandardMaterial({ color: 0x9ba4ac, roughness: .35, metalness: .75 }), dach: new T.MeshStandardMaterial({ color: 0x3b424a, roughness: .75 }),
+    const std = (c, r, m = 0) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+    const M = { putz: std(0xebe6dd, .93), putz2: std(0xdcd6cc, .93), rahmen: std(0x2b3137, .45, .35), alu: std(0xb9c0c6, .35, .6), store: std(0x9ba4ac, .35, .75), roll: std(0xd3d6d9, .55, .25),
+      dach: std(0x3b424a, .75), ziegel: std(0x5e4639, .82), holz: std(0x9a6a40, .78), holzD: std(0x5c3b25, .8), stein: std(0x8e8a83, .96), beton: std(0xd2cfc9, .9), panel: std(0x5b636c, .45, .2),
+      laden: std(0x46604c, .72), gruen: std(0x46703e, .92), bluete: std(0xd2353f, .7), deck: std(0xa97c52, .8),
+      wasser: new T.MeshStandardMaterial({ color: 0x2b93bf, roughness: .05, metalness: .3, envMap: SEE, envMapIntensity: 1.5 }),
+      gel: new T.MeshStandardMaterial({ color: 0xcfe3ea, roughness: .08, metalness: .2, transparent: true, opacity: .26, depthWrite: false }),
+      dekor: new T.MeshStandardMaterial({ color: 0x4b5961, roughness: .22, metalness: .9, envMap: SEE, envMapIntensity: .8 }),
+      gelb: new T.MeshBasicMaterial({ color: 0xffc21a }),
       strich: new T.MeshBasicMaterial({ color: 0xffd35c, transparent: true, opacity: 0, depthWrite: false }) };
-    const SCHMUTZ = new T.Color(0xa3b0b6), KLAR = new T.Color(0xb9ccd8), FW = .92, FH = 1.18, GAP = .46, ETAGE = 1.75, SL = 16;
-    let haus = null, fenster = [], cfg = { paket: "", f: 0, s: 0 }, gebaut = "", sicht = false;
+    const SCHMUTZ = new T.Color(0xa3b0b6), KLAR = new T.Color(0xb9ccd8), GAP = .5, ETAGE = 2.6, SLH = .072;
+    const TYP = { k: { w: .62, h: .72 }, s: { w: .95, h: 1.3 }, p: { w: 1.9, h: 2.05 } };   // klein · standard · panorama (como no formulário)
+    let haus = null, fenster = [], cfg = { typ: "", k: 0, n: 0, p: 0, s: 0, sa: "keine" }, gebaut = "", sicht = false, bauT = -1e9;
     const bx = (w, h, d, m, x, y, z, sombra = true) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = sombra; o.receiveShadow = true; return o; };
-    const verteilen = (p, n) => { if (p === "haus") { const att = Math.max(3, Math.round(n * .2)), r = n - att, o = Math.ceil(r / 2); return { reihen: [r - o, o, att], attika: true }; } const out = [0, 0, 0]; for (let i = 0; i < n; i++) out[i % 3]++; return { reihen: out, attika: false }; };
-    const fensterAn = (par, x, y, z, rot) => {
-      const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = rot; const t = .07, d = .1;
-      g.add(bx(FW + t * 2, t, d, M.rahmen, 0, FH / 2 + t / 2, d / 2), bx(FW + t * 2, t, d, M.rahmen, 0, -FH / 2 - t / 2, d / 2), bx(t, FH, d, M.rahmen, -FW / 2 - t / 2, 0, d / 2), bx(t, FH, d, M.rahmen, FW / 2 + t / 2, 0, d / 2), bx(t * .6, FH, d * .8, M.rahmen, 0, 0, d * .45));
-      g.add(bx(FW + .3, .05, .24, M.bank, 0, -FH / 2 - t - .03, .12));
-      const glas = new T.Mesh(new T.PlaneGeometry(FW, FH), new T.MeshStandardMaterial({ color: SCHMUTZ.clone(), roughness: .6, metalness: .9, envMap: SEE, envMapIntensity: 1.25 })); glas.position.z = .012; glas.userData.fi = fenster.length; g.add(glas);
-      const strich = new T.Mesh(new T.PlaneGeometry(FW, .05), M.strich.clone()); strich.position.z = .03; g.add(strich);
-      g.add(bx(FW + .2, .16, .16, M.store, 0, FH / 2 + t + .08, .08));
-      const lm = []; for (let k = 0; k < SL; k++) { const l = bx(FW - .02, .055, .025, M.store, 0, FH / 2 - .03, .07, false); lm.push(l); g.add(l); }
-      par.add(g); fenster.push({ glas, strich, lam: lm, t0: 0, sauber: -1, store: 0, storeZiel: 0 });
+    const prisma = (b, rh, len, m, ax, y0) => {   // volume do telhado de duas águas; ax = direção da cumeeira
+      const sh = new T.Shape(); sh.moveTo(-b / 2, 0); sh.lineTo(b / 2, 0); sh.lineTo(0, rh); sh.closePath();
+      const g = new T.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); if (ax === "x") g.rotateY(PI / 2);
+      const o = new T.Mesh(g, m); o.position.y = y0; o.castShadow = o.receiveShadow = true; return o;
+    };
+    const larg = (ty, ex) => TYP[ty].w + .14 + (ex && ty !== "p" ? TYP[ty].w * 1.12 : 0);
+    const breite = (row, ex) => row.reduce((a, ty) => a + larg(ty, ex), 0) + GAP * Math.max(0, row.length - 1);
+    const yJ = (ty, y0) => ty === "p" ? y0 + .14 + TYP.p.h / 2 : ty === "k" ? y0 + ETAGE * .6 : y0 + ETAGE * .53;
+    const fensterAn = (par, ty, x, y, z, rot, o = {}) => {
+      const { w, h } = TYP[ty], g = new T.Group(), t = .07, d = .1, rm = o.rm || M.rahmen; g.position.set(x, y, z); g.rotation.y = rot;
+      if (o.dekor) { g.add(bx(w + t * 2, h + t * 2, .06, rm, 0, 0, .02, false)); const gl = new T.Mesh(new T.PlaneGeometry(w, h), M.dekor); gl.position.z = .055; g.add(gl); par.add(g); return; }
+      g.add(bx(w + t * 2, t, d, rm, 0, h / 2 + t / 2, d / 2), bx(w + t * 2, t, d, rm, 0, -h / 2 - t / 2, d / 2), bx(t, h, d, rm, -w / 2 - t / 2, 0, d / 2), bx(t, h, d, rm, w / 2 + t / 2, 0, d / 2));
+      if (ty !== "k") g.add(bx(t * .6, h, d * .8, rm, 0, 0, d * .45));
+      if (ty !== "p") g.add(bx(w + .3, .05, .24, M.alu, 0, -h / 2 - t - .03, .12));
+      if (o.laden) for (const sx of [-1, 1]) g.add(bx(w * .54, h + .08, .05, M.laden, sx * (w / 2 + t + w * .29), 0, .07));   // Fensterläden do chalé
+      else g.add(bx(w + .2, .16, .16, M.store, 0, h / 2 + t + .08, .08));                                                       // caixa da store
+      const glas = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ color: SCHMUTZ.clone(), roughness: .6, metalness: .9, envMap: SEE, envMapIntensity: 1.25 })); glas.position.z = .012; glas.userData.fi = fenster.length; g.add(glas);
+      const strich = new T.Mesh(new T.PlaneGeometry(w, .05), M.strich.clone()); strich.position.z = .03; g.add(strich);
+      par.add(g); fenster.push({ g, glas, strich, lam: null, w, h, t0: 0, sauber: -1, store: 0, storeZiel: 0 });
+    };
+    // uma fila de janelas numa fachada: eixo "x" = frente (em z = fix), "z" = lado direito (em x = fix); c = centro da fila
+    const fila = (par, row, y0, eixo, fix, c, o = {}) => {
+      let a = -breite(row, o.laden) / 2;
+      for (const ty of row) { const w = larg(ty, o.laden), m = a + w / 2, y = o.y ?? yJ(ty, y0), oo = { ...o, laden: o.laden && ty !== "p" };
+        if (eixo === "x") fensterAn(par, ty, c + m, y, fix, 0, oo); else fensterAn(par, ty, fix, y, c - m, PI / 2, oo);
+        a += w + GAP; }
+    };
+    // distribui as janelas nas fachadas na ordem dada (cada fachada aceita certos tamanhos e tem largura máxima)
+    const verteilen = (L, slots) => { const rows = slots.map(() => []);
+      for (const ty of L) { const ok = (j) => !slots[j].nur || slots[j].nur.includes(ty); let k = slots.findIndex((sl, j) => ok(j) && breite([...rows[j], ty], sl.ex) <= sl.cap);
+        if (k < 0) { let best = 1e9; slots.forEach((sl, j) => { if (!ok(j)) return; const b = breite(rows[j], sl.ex) / sl.cap; if (b < best) { best = b; k = j; } }); }
+        rows[Math.max(0, k)].push(ty); }
+      return rows; };
+
+    /* ===== um prédio próprio para cada tipo de imóvel ===== */
+    const MODELLE = {
+      // Mehrfamilienhaus: o apartamento do cliente (faixa amarela) com as janelas de verdade; os outros andares são vizinhos
+      wohnung(L, H) {
+        const sl = []; for (let e = 0; e < 4; e++) sl.push({ cap: 11, nur: ["p", "s"] }, { cap: 6.2, nur: ["s", "k"] });
+        const R = verteilen(L, sl), cf = Math.max(1, ...R.map((r, j) => (r.length ? (j >> 1) + 1 : 0))), fr = (e) => R[e * 2] || [], sd = (e) => R[e * 2 + 1] || [];
+        let Wd = 7.5, Dp = 6.4; for (let e = 0; e < cf; e++) { Wd = Math.max(Wd, breite(fr(e)) + 1.6); Dp = Math.max(Dp, breite(sd(e)) + 1.6); }
+        const NF = Math.max(4, cf + 2);
+        for (let e = 0; e < NF; e++) {
+          const y0 = e * ETAGE, kunde = e >= 1 && e <= cf;
+          H.add(bx(Wd, ETAGE, Dp, e % 2 ? M.putz2 : M.putz, 0, y0 + ETAGE / 2, 0)); if (e) H.add(bx(Wd + .08, .16, Dp + .08, M.beton, 0, y0, 0, false));
+          if (e === 0) {   // Eingang mit Vordach
+            H.add(bx(1.2, 2.2, .1, M.rahmen, 0, 1.1, Dp / 2 + .03), bx(2, .12, 1.1, M.dach, 0, 2.45, Dp / 2 + .55));
+            const n = Math.max(1, Math.floor((Wd / 2 - 1.3) / 1.6)), half = Array(n).fill("s");
+            fila(H, half, 0, "x", Dp / 2, -(Wd / 4 + .4), { dekor: true }); fila(H, half, 0, "x", Dp / 2, Wd / 4 + .4, { dekor: true });
+            fila(H, Array(Math.max(1, Math.floor((Dp - 1.2) / 1.6))).fill("s"), 0, "z", Wd / 2, 0, { dekor: true }); continue; }
+          const ff = kunde ? fr(e - 1) : fr(0), ss = kunde ? sd(e - 1) : sd(0), o = kunde ? {} : { dekor: true };
+          fila(H, ff, y0, "x", Dp / 2, 0, o); fila(H, ss, y0, "z", Wd / 2, 0, o);
+          const np = ff.filter((t) => t === "p").length;
+          if (np) { const bw = breite(ff.slice(0, np)) + .5, cx = -breite(ff) / 2 + bw / 2 - .25; H.add(bx(bw, .14, 1.15, M.beton, cx, y0 + .07, Dp / 2 + .57), bx(bw, .95, .03, M.gel, cx, y0 + .62, Dp / 2 + 1.12, false)); }
+          if (e === 1) H.add(bx(Wd + .1, .06, Dp + .1, M.gelb, 0, y0 + .02, 0, false));
+        }
+        const top = NF * ETAGE; H.add(bx(Wd + .2, .28, Dp + .2, M.dach, 0, top + .12, 0), bx(2.2, 1.2, 2, M.putz2, Wd / 2 - 1.6, top + .85, -Dp / 2 + 1.4));
+      },
+      // Einfamilienhaus suíço: dois andares, telhado de duas águas, porta de madeira, chaminé e jardim
+      haus(L, H) {
+        const [eg, og, giebel, sOG, sEG] = verteilen(L, [{ cap: 8.4, nur: ["p", "s"] }, { cap: 10, nur: ["s", "p"] }, { cap: 2.4, nur: ["k"] }, { cap: 5.4, nur: ["k", "s"] }, { cap: 5.4 }]);
+        const Wd = Math.max(7.4, breite(eg) + 2.8, breite(og) + 1.4), Dp = Math.max(6.6, breite(sOG) + 1.4, breite(sEG) + 1.4);
+        H.add(bx(Wd + .08, .35, Dp + .08, M.stein, 0, .175, 0), bx(Wd, ETAGE * 2, Dp, M.putz, 0, ETAGE, 0), bx(Wd + .06, .14, Dp + .06, M.putz2, 0, ETAGE, 0, false));
+        const xT = Wd / 2 - 1.15; H.add(bx(1.05, 2.15, .12, M.holzD, xT, 1.08, Dp / 2 + .03), bx(1.6, .1, .9, M.dach, xT, 2.42, Dp / 2 + .45));
+        fila(H, eg, 0, "x", Dp / 2, -.95); fila(H, og, ETAGE, "x", Dp / 2, 0); fila(H, sEG, 0, "z", Wd / 2, 0); fila(H, sOG, ETAGE, "z", Wd / 2, 0);
+        const yT = ETAGE * 2, a = 36 * PI / 180, rh = Dp / 2 * Math.tan(a), ov = .5, sl = (Dp / 2 + ov) / Math.cos(a);
+        H.add(prisma(Dp, rh, Wd, M.putz, "x", yT)); fila(H, giebel, 0, "z", Wd / 2, 0, { y: yT + rh * .34 });
+        for (const sz of [1, -1]) { const p = bx(Wd + ov * 2, .2, sl, M.ziegel, 0, yT + rh - (Dp / 2 + ov) / 2 * Math.tan(a) + .1, sz * (Dp / 2 + ov) / 2); p.rotation.x = sz * a; H.add(p); }
+        H.add(bx(.62, 1.5, .62, M.putz2, -Wd * .28, yT + rh * .78, -Dp * .16));
+        H.add(bx(1.3, .8, .8, M.gruen, -Wd / 2 + .8, .4, Dp / 2 + .9), bx(.9, .6, .7, M.gruen, -Wd / 2 + 2.1, .3, Dp / 2 + .8));
+      },
+      // Villa moderna: dois volumes (o de cima em madeira, em balanço), vidros panorâmicos, terraço e piscina
+      villa(L, H) {
+        const [eg, og, sEG, sOG] = verteilen(L, [{ cap: 11.5, nur: ["p", "s"] }, { cap: 7.5, nur: ["s", "p"] }, { cap: 6, nur: ["k", "s"] }, { cap: 4.6 }]);
+        const W1 = Math.max(9, breite(eg) + 1.8), W2 = Math.max(W1 * .58, breite(og) + 1.4), D1 = Math.max(7, breite(sEG) + 1.6), D2 = Math.max(5.4, breite(sOG) + 1.4);
+        const x2 = (W1 - W2) / 2 + .7, z2 = (D1 - D2) / 2 + 1.1, y2 = ETAGE + .13;
+        H.add(bx(W1, ETAGE, D1, M.putz, 0, ETAGE / 2, 0), bx(W1 + .3, .22, D1 + .3, M.dach, 0, ETAGE + .02, 0));
+        H.add(bx(W2, ETAGE, D2, M.holz, x2, y2 + ETAGE / 2, z2), bx(W2 + .3, .22, D2 + .3, M.dach, x2, y2 + ETAGE + .07, z2));
+        fila(H, eg, 0, "x", D1 / 2, -.2); fila(H, sEG, 0, "z", W1 / 2, 0); fila(H, og, y2, "x", z2 + D2 / 2, x2); fila(H, sOG, y2, "z", x2 + W2 / 2, z2);
+        H.add(bx(W1 + .6, .12, 2.1, M.deck, 0, .06, D1 / 2 + 1.05));
+        const pw = W1 * .58, pd = 1.8, px = -W1 * .18, pz = D1 / 2 + 2.1 + pd / 2 + .1;
+        H.add(bx(pw - .5, .26, pd - .5, M.wasser, px, .13, pz, false));
+        for (const [w, d, ox, oz] of [[pw, .25, 0, pd / 2 - .125], [pw, .25, 0, -pd / 2 + .125], [.25, pd, pw / 2 - .125, 0], [.25, pd, -pw / 2 + .125, 0]]) H.add(bx(w, .32, d, M.beton, px + ox, .16, pz + oz));
+      },
+      // prédio de escritórios: fachada escura com faixas de concreto, caixilhos de alumínio, vitrine no térreo e máquinas no teto
+      buero(L, H) {
+        const P = L.filter((t) => t === "p"), rest = L.filter((t) => t !== "p"), nF = Math.min(5, Math.max(3, Math.ceil(L.length / 6))), fl = Array.from({ length: nF }, () => []);
+        P.forEach((t) => fl[0].push(t)); rest.forEach((t, i) => fl[(i + (P.length ? 1 : 0)) % nF].push(t));
+        const rows = fl.map((r) => { const k = r.filter((t) => t === "k"), o = r.filter((t) => t !== "k"), nf = Math.ceil(o.length * .68); return [o.slice(0, nf), [...o.slice(nf), ...k]]; });
+        const EH = ETAGE * 1.08, Wd = Math.max(8, ...rows.map((r) => breite(r[0]) + 1.4)), Dp = Math.max(6, ...rows.map((r) => breite(r[1]) + 1.4));
+        H.add(bx(Wd, nF * EH, Dp, M.panel, 0, nF * EH / 2, 0));
+        for (let e = 0; e <= nF; e++) H.add(bx(Wd + .1, .2, Dp + .1, M.beton, 0, e * EH, 0, e > 0));
+        rows.forEach(([fr, sd], e) => { fila(H, fr, e * EH, "x", Dp / 2, 0, { rm: M.alu }); fila(H, sd, e * EH, "z", Wd / 2, 0, { rm: M.alu }); });
+        H.add(bx(2.6, 1.1, 1.8, M.alu, Wd * .22, nF * EH + .65, -Dp * .15), bx(1.4, .8, 1.2, M.alu, -Wd * .25, nF * EH + .5, -Dp * .2));
+      },
+      // Airbnb / Ferienwohnung: chalé com base de pedra, madeira, empena na frente, varanda com gerânios e Fensterläden
+      airbnb(L, H) {
+        const [og, eg, gb, sOG, sEG] = verteilen(L, [{ cap: 7.6, nur: ["p", "s"], ex: 1 }, { cap: 7.6, nur: ["s", "k"], ex: 1 }, { cap: 2.2, nur: ["k", "s"], ex: 1 }, { cap: 6, ex: 1 }, { cap: 6, ex: 1 }]);
+        const Wd = Math.max(7, breite(og, 1) + 1.4, breite(eg, 1) + 1.4), Dp = Math.max(7, breite(sOG, 1) + 1.4, breite(sEG, 1) + 1.4), o = { laden: true, rm: M.holzD };
+        H.add(bx(Wd, ETAGE, Dp, M.stein, 0, ETAGE / 2, 0), bx(Wd, ETAGE, Dp, M.holz, 0, ETAGE * 1.5, 0));
+        fila(H, eg, 0, "x", Dp / 2, 0, o); fila(H, og, ETAGE, "x", Dp / 2, 0, o); fila(H, sEG, 0, "z", Wd / 2, 0, o); fila(H, sOG, ETAGE, "z", Wd / 2, 0, o);
+        const yT = ETAGE * 2, a = 27 * PI / 180, rh = Wd / 2 * Math.tan(a), ov = .75, sl = (Wd / 2 + ov) / Math.cos(a);
+        H.add(prisma(Wd, rh, Dp, M.holz, "z", yT)); fila(H, gb, 0, "x", Dp / 2, 0, { ...o, y: yT + rh * .33 });
+        for (const sx of [1, -1]) { const p = bx(sl, .22, Dp + ov * 2.4, M.dach, sx * (Wd / 2 + ov) / 2, yT + rh - (Wd / 2 + ov) / 2 * Math.tan(a) + .11, ov * .2); p.rotation.z = -sx * a; H.add(p); }
+        const zb = Dp / 2 + .65, nP = Math.max(3, Math.round(Wd / 1.4));
+        H.add(bx(Wd + .5, .14, 1.3, M.holzD, 0, ETAGE + .07, zb), bx(Wd + .5, .1, .08, M.holzD, 0, ETAGE + 1.02, zb + .6), bx(Wd + .5, .5, .05, M.holz, 0, ETAGE + .45, zb + .62));
+        for (let i = 0; i <= nP; i++) H.add(bx(.08, .95, .08, M.holzD, -Wd / 2 - .2 + i * (Wd + .4) / nP, ETAGE + .55, zb + .6, false));
+        for (let i = 0; i < Math.max(2, Math.floor(Wd / 2.2)); i++) { const x = -Wd / 2 + 1.1 + i * 2.2; H.add(bx(1, .2, .26, M.holzD, x, ETAGE + 1.17, zb + .62), bx(.96, .18, .3, M.bluete, x, ETAGE + 1.34, zb + .62, false)); }
+      },
     };
     const bauen = () => {
       if (haus) { S.remove(haus); haus.traverse((o) => { o.geometry?.dispose(); if (o.material && !Object.values(M).includes(o.material)) o.material.dispose(); }); }
       haus = new T.Group(); fenster = [];
-      const v = verteilen(cfg.paket, cfg.f), P = FW + GAP, plano = v.reihen.map((n, e) => { const lat = v.attika && e < 2 ? Math.floor(n * .4) : 0; return { frente: n - lat, lado: lat }; });
-      const colsF = Math.max(...plano.map((x) => x.frente)), colsL = Math.max(0, ...plano.map((x) => x.lado)), Wd = colsF * P + GAP * 1.4, Dp = Math.max(3.2, colsL * P + GAP * 1.4);
-      for (let e = 0; e < 3; e++) {
-        const att = v.attika && e === 2, y0 = e * ETAGE, w = att ? Math.max(plano[2].frente * P + GAP * 1.4, 3) : Wd, d = att ? Math.max(2.4, Dp - 1.6) : Dp, z0 = att ? -(Dp - d) / 2 : 0;
-        haus.add(bx(w, ETAGE, d, e % 2 ? M.putz2 : M.putz, 0, y0 + ETAGE / 2, z0), bx(w + .14, .12, d + .14, M.dach, 0, y0 + ETAGE, z0));
-        const { frente, lado } = plano[e], y = y0 + ETAGE * .5;
-        for (let i = 0; i < frente; i++) fensterAn(haus, (i - (frente - 1) / 2) * P, y, z0 + d / 2, 0);
-        for (let i = 0; i < lado; i++) fensterAn(haus, w / 2, y, z0 + d / 2 - GAP * .7 - P / 2 - i * P, PI / 2);
-      }
+      const L = [...Array(cfg.p).fill("p"), ...Array(cfg.n).fill("s"), ...Array(cfg.k).fill("k")];
+      (MODELLE[cfg.typ] || MODELLE.wohnung)(L.length ? L : ["s"], haus);
       S.add(haus);
       const bb = new T.Box3().setFromObject(haus), c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), tv = Math.tan(T.MathUtils.degToRad(cam.fov / 2));
       const raio = Math.hypot(sz.x, sz.z) / 2, folga = cam.aspect < 1.05 ? 1.22 : 1.06; dist = (Math.max(sz.y * .62 / tv, raio * 1.08 / (tv * cam.aspect)) + raio * .6) * folga;
       ziel.copy(c).add(new T.Vector3(0, -sz.y * .04, 0)); setCam();
-      fenster.forEach((f, i) => (f.t0 = performance.now() + 300 + i * 85)); stores();
+      const R2 = Math.max(raio, sz.y) * 1.5; Object.assign(sol.shadow.camera, { left: -R2, right: R2, top: R2, bottom: -R2, near: .5, far: R2 * 6 }); sol.position.copy(c).add(new T.Vector3(6, 10, 8).normalize().multiplyScalar(R2 * 2.4)); sol.target.position.copy(c); sol.target.updateMatrixWorld(); sol.shadow.camera.updateProjectionMatrix();
+      fenster.forEach((f, i) => (f.t0 = performance.now() + 300 + i * 85)); stores(); bauT = performance.now();
     };
-    const stores = () => fenster.forEach((f, i) => (f.storeZiel = i < cfg.s ? .62 + .1 * Math.sin(i * 1.7) : 0));
-    addEventListener("konfig", (e) => { cfg = { ...e.detail }; txt.textContent = e.detail.txt || `${cfg.f} Fenster · ${cfg.s} Lamellenstoren`; preis.textContent = e.detail.label || (cfg.paket === "haus" ? "Haus / Attika · CHF 599.–" : "Wohnung · CHF 349.–");
-      const k = `${cfg.paket}-${cfg.f}`; if (k !== gebaut) { gebaut = k; bauen(); } else stores(); pedir(); });
+    const lamellen = (f) => { if (f.lam) return; f.lam = []; const n = Math.max(8, Math.round(f.h / SLH)); for (let k = 0; k < n; k++) { const l = bx(f.w - .02, .055, .025, M.store, 0, f.h / 2 - .03, .07, false); l.visible = false; f.lam.push(l); f.g.add(l); } };
+    const stores = () => fenster.forEach((f, i) => { const an = i < cfg.s; f.storeZiel = an ? .62 + .1 * Math.sin(i * 1.7) : 0; if (an) lamellen(f); if (f.lam) { const m = cfg.sa === "roll" ? M.roll : M.store; f.lam.forEach((l) => (l.material = m)); } });
+    addEventListener("konfig", (e) => { cfg = { ...cfg, ...e.detail }; txt.textContent = e.detail.txt || `${cfg.n + cfg.k + cfg.p} Fenster`; preis.textContent = e.detail.label || "";
+      const k = `${cfg.typ}-${cfg.p}-${cfg.n}-${cfg.k}`; if (k !== gebaut) { gebaut = k; bauen(); } else stores(); pedir(); });
     // girar com o dedo ou o mouse; tocar numa janela limpa de novo
     let arr = null; const ray = new T.Raycaster(), ptr = new T.Vector2();
     cv.addEventListener("pointerdown", (e) => { arr = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; zuMensch = performance.now(); if (e.pointerType === "mouse") cv.setPointerCapture(e.pointerId); });
@@ -4797,14 +4904,147 @@ three/build/three.module.js:
       laufend = false; let mehr = false;
       for (const f of fenster) {
         const k = RUHIG ? 1 : cl((t - f.t0) / 650); if (k < 1) mehr = true;
-        if (k !== f.sauber) { f.sauber = k; const e = ease(k); f.glas.material.color.lerpColors(SCHMUTZ, KLAR, e); f.glas.material.roughness = .6 - .57 * e; f.strich.material.opacity = k > 0 && k < 1 ? .9 * Math.sin(k * PI) : 0; f.strich.position.y = FH / 2 - k * FH; }
+        if (k !== f.sauber) { f.sauber = k; const e = ease(k); f.glas.material.color.lerpColors(SCHMUTZ, KLAR, e); f.glas.material.roughness = .6 - .57 * e; f.strich.material.opacity = k > 0 && k < 1 ? .9 * Math.sin(k * PI) : 0; f.strich.position.y = f.h / 2 - k * f.h; }
         const ds = f.storeZiel - f.store; if (Math.abs(ds) > .002) { f.store += RUHIG ? ds : ds * .12; mehr = true; } else f.store = f.storeZiel;
-        const un = f.store * FH; f.lam.forEach((l, i) => { l.position.y = FH / 2 - .03 - Math.min(i / (SL - 1) * un, un); l.visible = un > .02 || i === 0; l.rotation.x = f.store > .02 ? .35 : 0; });
+        if (f.lam) { const un = f.store * f.h, n = f.lam.length, roll = cfg.sa === "roll"; f.lam.forEach((l, i) => { l.position.y = f.h / 2 - .03 - Math.min(i / (n - 1) * un, un); l.visible = un > .02; l.rotation.x = f.store > .02 && !roll ? .35 : 0; }); }
       }
+      const kb = RUHIG ? 1 : cl((t - bauT) / 420); if (kb < 1) mehr = true; if (haus) haus.scale.y = .9 + .1 * ease(kb);
       if (!RUHIG && performance.now() - zuMensch > 2500) { az += (.5 + Math.sin(t / 4200) * .3 - az) * .02; setCam(); mehr = true; }
       R.render(S, cam); if (mehr) pedir();
     };
     window.konfigJetzt?.();
+  };
+})();
+</script>
+<script>/* JANELA SUJA + RODO (hero, v7): quando a persiana sobe aparece o vidro sujo (poeira, pingos secos, marcas de pano, escorridos
+   de chuva) e um rodo de verdade (render 3D do Blender, cabo amarelo Ferreira) limpa em passadas em S, rápido. Fica o vidro limpo
+   com a vista de fundo. Canvas 2D: leve, nítido em qualquer tela e funciona sem WebGL.
+   API: start() limpa · reset() suja de novo (atrás da persiana fechada) · spaeter(ms) · info() */
+(function () {
+  const PI = Math.PI, cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const zufall = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+  /* a sujeira, sempre igual (semente fixa); w, h em pixels do canvas, s = pixels por px de CSS */
+  const sujar = (x, w, h, s) => {
+    const r = zufall(7), R = (a, b) => a + (b - a) * r(), M = Math.max(w, h), fl = (w * h) / (s * s * 4e5);   // fl = área em relação a um celular
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h);
+    x.fillStyle = "rgba(168,160,144,.30)"; x.fillRect(0, 0, w, h);                         // película de poeira
+    const mancha = (cx, cy, rr, cor) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr); g.addColorStop(0, cor); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2); };
+    for (let i = 0; i < 46; i++) { const claro = r() < .6; mancha(R(0, w), R(0, h), R(.06, .32) * M, claro ? `rgba(214,208,194,${R(.08, .2)})` : `rgba(92,82,66,${R(.05, .12)})`); }
+    for (let i = 0; i < 10; i++) mancha(R(0, w), R(h * .3, h), R(.05, .16) * M, `rgba(205,182,96,${R(.05, .09)})`);   // pólen
+    const borda = (x0, y0, x1, y1, a) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, `rgba(98,88,72,${a})`); g.addColorStop(1, "rgba(98,88,72,0)"); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+    borda(0, h, 0, h * .7, .34); borda(0, 0, 0, h * .14, .16); borda(0, 0, w * .1, 0, .16); borda(w, 0, w * .9, 0, .16);   // sujeira acumulada nas bordas
+    x.lineCap = "round";
+    for (let i = 0; i < 8 + 6 * fl; i++) { const cx = R(0, w), cy = R(0, h), r0 = R(40, 190) * s, a0 = R(0, PI * 2), arco = R(PI * .4, PI * 1.1);   // marcas de pano antigas
+      for (let k = 0; k < 12; k++) { x.strokeStyle = `rgba(236,232,222,${R(.012, .032)})`; x.lineWidth = R(2, 8) * s; x.beginPath(); x.arc(cx + R(-8, 8) * s, cy + R(-8, 8) * s, r0 + k * R(2, 4.5) * s, a0 + R(-.3, .3), a0 + arco + R(-.3, .3)); x.stroke(); } }
+    for (let i = 0; i < 18 + 16 * fl; i++) { let px = R(0, w), py = R(-.1, .75) * h; const len = R(50, 280) * s, lw = R(1.4, 3.6) * s;   // escorridos de chuva
+      x.strokeStyle = `rgba(226,222,212,${R(.07, .14)})`; x.lineWidth = lw; x.beginPath(); x.moveTo(px, py);
+      for (let d = 0; d < len; d += 8 * s) { px += R(-1.2, 1.2) * s; py += 8 * s; x.lineTo(px, py); } x.stroke();
+      x.fillStyle = `rgba(232,228,218,${R(.12, .22)})`; x.beginPath(); x.arc(px, py, lw * 1.3, 0, PI * 2); x.fill(); }
+    for (let gI = 0; gI < 14 + 22 * fl; gI++) { const gx = R(0, w), gy = R(0, h), sp = R(30, 160) * s;   // pingos secos, em grupos
+      for (let i = 0; i < 18; i++) { const px = gx + R(-sp, sp), py = gy + R(-sp, sp), rr = R(1.4, 6.5) * s;
+        x.fillStyle = `rgba(222,216,204,${R(.04, .1)})`; x.beginPath(); x.arc(px, py, rr, 0, PI * 2); x.fill();
+        x.strokeStyle = `rgba(244,240,232,${R(.16, .32)})`; x.lineWidth = Math.max(.7, .8 * s); x.stroke(); } }
+    const n = (w * h) / (s * s * 300);                                                        // poeira fina
+    for (let i = 0; i < n; i++) { const claro = r() < .55, rr = R(.35, 1.3) * s; x.fillStyle = claro ? `rgba(238,234,226,${R(.12, .45)})` : `rgba(58,50,40,${R(.12, .4)})`; x.fillRect(R(0, w), R(0, h), rr, rr); }
+  };
+
+  window.GLAS = function (buehne, bild) {
+    const neu = (k) => { const c = document.createElement("canvas"); c.className = k; c.setAttribute("aria-hidden", "true"); return c; };
+    const cv = neu("glas"), fx = neu("glas glas-fx"); buehne.querySelector(".hinter").after(cv, fx);
+    const x = cv.getContext("2d"), y = fx.getContext("2d"), vorlage = document.createElement("canvas"), vx = vorlage.getContext("2d");
+    const TOQUE = matchMedia("(pointer: coarse)").matches;
+    let W = 0, H = 0, s = 1, zust = "schmutzig", bahn = null, t0 = 0, cAlt = 0, spur = [], raf = 0, glanzT = 0, laeufe = 0;
+    let vt = 0, rt0 = performance.now(), tempo = 1; const uhr = () => vt + (performance.now() - rt0) * tempo;   // relógio (tempo() só para testes em câmera lenta)
+
+    const malen = () => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "copy"; x.drawImage(vorlage, 0, 0); x.globalCompositeOperation = "source-over"; cv.style.opacity = 1; };
+    const leeren = (c, k) => { k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, c.width, c.height); };
+    const groesse = () => {
+      const r = buehne.getBoundingClientRect(); if (!r.width || !r.height) return; const nw = Math.round(r.width), nh = Math.round(r.height);
+      if (W && Math.abs(nw - W) < 2 && Math.abs(nh - H) / H < .15) return;
+      W = nw; H = nh; s = Math.min(devicePixelRatio || 1, TOQUE ? 2 : 1.5);
+      for (const c of [cv, fx, vorlage]) { c.width = Math.round(W * s); c.height = Math.round(H * s); }
+      sujar(vx, vorlage.width, vorlage.height, s); bahn = null;
+      if (zust === "sauber") leeren(cv, x); else { cancelAnimationFrame(raf); raf = 0; zust = "schmutzig"; malen(); leeren(fx, y); }
+    };
+
+    /* o caminho do rodo: passadas no sentido mais comprido da tela, viradas em U na borda (técnica em S dos profissionais) */
+    const bauBahn = () => {
+      const hor = W >= H * .9, U = hor ? W : H, V = hor ? H : W, B = hor ? cl(H * .42, 200, 430) : cl(W * .62, 170, 320);
+      const n = Math.max(1, Math.ceil(V / (B * .84))), dv = V / n, r = dv / 2, P = [];
+      const add = (u, v, tu, tv, k) => P.push(hor ? { x: u, y: v, tx: tu, ty: tv, k } : { x: v, y: u, tx: tv, ty: tu, k });
+      const gerade = (u0, u1, v) => { const N = Math.max(2, Math.ceil(Math.abs(u1 - u0) / 8)), d = Math.sign(u1 - u0); for (let i = P.length ? 1 : 0; i <= N; i++) add(u0 + (u1 - u0) * i / N, v, d, 0, 1); };
+      const kurve = (uc, vc, d) => { const N = 22; for (let i = 1; i < N; i++) { const a = -PI / 2 + PI * i / N; add(uc + d * r * Math.cos(a), vc + r * Math.sin(a), -d * Math.sin(a), Math.cos(a), .62); } };
+      let u = -B * .75;
+      for (let i = 0; i < n; i++) { const d = i % 2 ? -1 : 1, v = dv * (i + .5), fim = i === n - 1, uE = fim ? (d > 0 ? U + B * .9 : -B * .9) : (d > 0 ? U + B * .1 : -B * .1);
+        gerade(u, uE, v); if (!fim) kurve(uE, v + r, d); u = uE; }
+      let L = 0, C = 0; P[0].s = 0; P[0].c = 0;
+      for (let i = 1; i < P.length; i++) { const ds = Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y); L += ds; C += ds / P[i].k; P[i].s = L; P[i].c = C; }
+      return { P, B, C, hor, n, dauer: (hor ? 680 : 860) * n + 180 };
+    };
+    const pos = (c) => {
+      const P = bahn.P; let lo = 0, hi = P.length - 1; if (c <= 0) return P[0]; if (c >= P[hi].c) return P[hi];
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].c < c) lo = m; else hi = m; }
+      const a = P[lo], b = P[hi], k = (c - a.c) / (b.c - a.c || 1);
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, tx: a.tx + (b.tx - a.tx) * k, ty: a.ty + (b.ty - a.ty) * k, s: a.s + (b.s - a.s) * k };
+    };
+    // a lâmina: perpendicular ao movimento e um pouco inclinada (a ponta de cima vai na frente, a água desce)
+    const klinge = (p) => {
+      const tl = Math.hypot(p.tx, p.ty) || 1, tx = p.tx / tl, ty = p.ty / tl, tau = .2 * (bahn.hor ? tx : ty), c = Math.cos(tau), sn = Math.sin(tau), bx0 = -ty, by0 = tx;
+      const bx = bx0 * c - by0 * sn, by = bx0 * sn + by0 * c, tras = bx * tx + by * ty < 0 ? 1 : -1;
+      return { x: p.x, y: p.y, tx, ty, bx, by, ex: p.x + bx * tras * bahn.B * .475, ey: p.y + by * tras * bahn.B * .475, s: p.s };
+    };
+    const wischen = (a, b) => {
+      const h = bahn.B * .475, e = 1.6, q = [[a.x + a.bx * h - a.tx * e, a.y + a.by * h - a.ty * e], [a.x - a.bx * h - a.tx * e, a.y - a.by * h - a.ty * e], [b.x - b.bx * h + b.tx * e, b.y - b.by * h + b.ty * e], [b.x + b.bx * h + b.tx * e, b.y + b.by * h + b.ty * e]];
+      x.beginPath(); x.moveTo(q[0][0], q[0][1]); for (let i = 1; i < 4; i++) x.lineTo(q[i][0], q[i][1]); x.closePath(); x.fill();
+    };
+    const fxMalen = (k, geister) => {
+      leeren(fx, y); y.setTransform(s, 0, 0, s, 0, 0);
+      const agora = uhr(); spur = spur.filter((p) => agora - p.t < 700); y.lineCap = "round";
+      for (let i = 1; i < spur.length; i++) { const p = spur[i], q = spur[i - 1]; if (p.t - q.t > 80) continue; const a = 1 - (agora - p.t) / 700;   // a linha de água que fica embaixo e seca
+        y.strokeStyle = `rgba(255,255,255,${.36 * a})`; y.lineWidth = 2.4; y.beginPath(); y.moveTo(q.x, q.y); y.lineTo(p.x, p.y); y.stroke(); }
+      const h = bahn.B * .475, w = bahn.B * .06, g = y.createLinearGradient(k.x, k.y, k.x + k.tx * w, k.y + k.ty * w);   // água empurrada na frente da borracha
+      g.addColorStop(0, "rgba(255,255,255,.42)"); g.addColorStop(.35, "rgba(235,240,244,.18)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      y.fillStyle = g; y.beginPath(); y.moveTo(k.x + k.bx * h, k.y + k.by * h); y.lineTo(k.x - k.bx * h, k.y - k.by * h);
+      y.lineTo(k.x - k.bx * h + k.tx * w, k.y - k.by * h + k.ty * w); y.lineTo(k.x + k.bx * h + k.tx * w, k.y + k.by * h + k.ty * w); y.closePath(); y.fill();
+      const SW = bahn.B / .95, SH = SW * bild.naturalHeight / bild.naturalWidth, ay = SH * .012;
+      const um = (p, alpha, sombra) => { y.save(); y.globalAlpha = alpha;
+        if (sombra) { y.shadowColor = "rgba(0,0,0,.42)"; y.shadowBlur = 18 * s; y.shadowOffsetX = 9 * s; y.shadowOffsetY = 15 * s; }
+        y.translate(p.x, p.y); y.rotate(Math.atan2(p.by, p.bx)); y.drawImage(bild, -SW / 2, -ay, SW, SH); y.restore(); };
+      geister.forEach((p, i) => um(p, .16 / (i + 1), false)); um(k, 1, true);
+    };
+    const glanz = (k) => {   // um reflexo de luz atravessa o vidro limpo
+      leeren(fx, y); y.setTransform(s, 0, 0, s, 0, 0); const d = Math.hypot(W, H), px = -d * .3 + k * (W + d * .6);
+      y.save(); y.translate(px, H / 2); y.rotate(-.42); const g = y.createLinearGradient(-d * .12, 0, d * .12, 0);
+      g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, `rgba(255,255,255,${.2 * Math.sin(k * PI)})`); g.addColorStop(1, "rgba(255,255,255,0)");
+      y.globalCompositeOperation = "lighter"; y.fillStyle = g; y.fillRect(-d * .12, -d, d * .24, d * 2); y.restore(); y.globalCompositeOperation = "source-over";
+    };
+    const schritt = (t) => {
+      raf = 0;
+      if (zust === "laeuft") {
+        const tau = cl((uhr() - t0) / bahn.dauer), c = tau * bahn.C, a0 = pos(cAlt), a1 = pos(c), n = Math.max(1, Math.ceil((a1.s - a0.s) / 7));
+        x.save(); x.setTransform(s, 0, 0, s, 0, 0); x.globalCompositeOperation = "destination-out"; x.fillStyle = "#000";
+        let a = klinge(a0); for (let i = 1; i <= n; i++) { const b = klinge(pos(cAlt + (c - cAlt) * i / n)); wischen(a, b); spur.push({ x: b.ex, y: b.ey, t: uhr() }); a = b; }
+        x.restore(); cAlt = c;
+        fxMalen(a, [klinge(pos(Math.max(0, c - bahn.C * .012))), klinge(pos(Math.max(0, c - bahn.C * .024)))]);
+        if (tau >= 1) { zust = "glanz"; glanzT = uhr(); spur = []; cv.style.opacity = 0; }
+      } else if (zust === "glanz") {
+        const k = cl((uhr() - glanzT) / 750); glanz(k);
+        if (k >= 1) { leeren(fx, y); leeren(cv, x); zust = "sauber"; laeufe++; return; }
+      } else return;
+      raf = requestAnimationFrame(schritt);
+    };
+
+    const start = async () => {
+      if (zust !== "schmutzig") return; zust = "warte";
+      try { if (!bild.complete || !bild.naturalWidth) await bild.decode(); } catch (e) {}
+      if (zust !== "warte") return;
+      if (!bild.naturalWidth || !W) { zust = "sauber"; cv.style.opacity = 0; return; }
+      bahn = bahn || bauBahn(); zust = "laeuft"; t0 = uhr(); cAlt = 0; spur = []; raf = requestAnimationFrame(schritt);
+    };
+    const reset = () => { if (zust === "schmutzig") return; cancelAnimationFrame(raf); raf = 0; zust = "schmutzig"; malen(); leeren(fx, y); };
+    groesse(); new ResizeObserver(groesse).observe(buehne);
+    return { start, reset, spaeter: (ms) => setTimeout(start, ms), tempo: (v) => { vt = uhr(); rt0 = performance.now(); tempo = v; }, uhr, info: () => ({ zust, W, H, s, laeufe, passadas: (bahn || {}).n, dauer: (bahn || {}).dauer }) };
   };
 })();
 </script>
@@ -4881,10 +5121,12 @@ three/build/three.module.js:
       $("#storenName").textContent = st.storen === "roll" ? "Rollläden" : "Lamellenstoren"; $("#storenPreis").textContent = `+ ${chf(STORE[st.storen] || 0)} pro Fenster`;
       const r = rechnen(); betrag.textContent = chf(r.total);
       info.textContent = (r.minimum ? "Mindestauftrag CHF 129.–. " : "") + (r.ex ? "Inkl. Expresszuschlag CHF 30.– (Termin innert 48 Stunden). " : "") + "Basispreise bei regelmässiger Pflege und einfachem Zugang, vor Mengenrabatt. Den verbindlichen Festpreis bestätigen wir Ihnen persönlich.";
-      // o prédio 3D acompanha (casa/villa = casa com attika; até 36 janelas no desenho)
-      const f = Math.max(1, Math.min(36, n)), haus = /Haus|Villa/.test(objekt.value) && f >= 6;
+      // o 3D acompanha: cada tipo de imóvel tem o seu prédio, com as janelas por tamanho e as storen escolhidas (até 36 janelas no desenho)
+      const typ = ["wohnung", "haus", "villa", "buero", "airbnb"][objekt.selectedIndex] || "wohnung";
+      let k = st.n.klein, nn = st.n.standard, p = st.n.panorama; if (n > 36) { const q = 36 / n; k = Math.round(k * q); p = Math.round(p * q); nn = Math.max(0, 36 - k - p); }
+      if (!k && !nn && !p) nn = 1;
       const sTxt = st.storen === "keine" || !st.sz ? "" : ` · ${st.sz} ${st.storen === "roll" ? "Rollläden" : "Lamellenstoren"}`;
-      dispatchEvent(new CustomEvent("konfig", { detail: { paket: haus ? "haus" : "wohnung", f, s: st.storen === "keine" ? 0 : Math.min(st.sz, f), txt: `${n} Fenster${sTxt}`, label: `Richtwert ${chf(r.total)}` } }));
+      dispatchEvent(new CustomEvent("konfig", { detail: { typ, k, n: nn, p, s: st.storen === "keine" ? 0 : Math.min(st.sz, k + nn + p), sa: st.storen, txt: `${objekt.value} · ${n} Fenster${sTxt}`, label: `Richtwert ${chf(r.total)}` } }));
     };
     window.konfigJetzt = zeigen;
     $$(".zaehler[data-art]").forEach((z) => z.addEventListener("click", (e) => { const b = e.target.closest("button[data-d]"); if (!b) return; const k = z.dataset.art, d = +b.dataset.d; st.n[k] = Math.max(0, Math.min(MAXF - (summe() - st.n[k]), st.n[k] + d)); zeigen(); }));
@@ -4943,12 +5185,15 @@ three/build/three.module.js:
   const hint = $("#hinweis"), ht = $("#hinweisTxt");
   ht.textContent = TOQUE ? "Wischen: durchschauen · Scrollen: öffnen" : "Maus bewegen: durchschauen · Scrollen: öffnen";
   if (RUHIG) { hint.classList.add("weg"); return; }
+  // atrás da persiana: o vidro sujo que o rodo limpa assim que ela sobe (e que suja de novo quando ela fecha lá em cima)
+  const glas = window.GLAS ? GLAS($("#palco .buehne"), $("#rodoBild")) : null; window.glas = glas;
   const E = { open: 0, lift: 0, out: 0 };
   const cena = await STOREN($("#storen"), E); window.cena = cena;
-  if (!cena) { hint.classList.add("weg"); $("#storen").style.display = "none"; return; }
+  if (!cena) { hint.classList.add("weg"); $("#storen").style.display = "none"; glas?.spaeter(700); return; }
   raiz.classList.add("k3d"); ScrollTrigger.refresh();
   const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: "#palco", start: "top top", end: "bottom bottom", scrub: .6, invalidateOnRefresh: true, onUpdate: (s) => hint.classList.toggle("weg", s.progress > .04) } });
   tl.to(E, { open: 1, duration: 1 }, 0).to(E, { lift: 1, duration: 1.3 }, 1.05).to(E, { out: 1, duration: .45, ease: "power1.in" }, 2.3).to({}, { duration: .35 });
+  if (glas) gsap.ticker.add(() => { if (E.lift > .5) glas.start(); else if (E.lift < .005 && E.open < .25) glas.reset(); });
   ScrollTrigger.refresh();
 })();
 </script>
