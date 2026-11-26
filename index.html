@@ -5073,7 +5073,7 @@ three/build/three.module.js:
     const tela = (p) => { const iw = fonte.naturalWidth, ih = fonte.naturalHeight, k = Math.max(W / iw, H / ih); return [(W - iw * k) / 2 + p[0] * iw * k, (H - ih * k) / 2 + p[1] * ih * k, k * iw / 200]; };
     const quadro = (t) => {
       raf = 0; if (!sicht || document.hidden) return; raf = requestAnimationFrame(quadro); if (t - ant < 33) return; ant = t;
-      if (!fonte || !fonte.naturalWidth) { tam(); return; }
+      if (!pts.length || !fonte || !fonte.naturalWidth) { if (bild()?.naturalWidth) tam(); return; }   // espera a imagem carregar
       const alvo = Math.min(TOQUE ? 26 : 42, Math.round(pts.length * .6) + 6);
       while (ativos.length < alvo) { const p = pts[(Math.random() * pts.length) | 0]; ativos.push({ p, jx: Math.random() - .5, jy: Math.random() - .5, t0: t + Math.random() * 600, vida: 450 + Math.random() * 1000, r: 1.2 + Math.random() * 2.6 * p[2] }); }
       x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height); x.setTransform(s, 0, 0, s, 0, 0); x.globalCompositeOperation = "lighter";
